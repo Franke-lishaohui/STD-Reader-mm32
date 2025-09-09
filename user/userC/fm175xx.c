@@ -1,12 +1,8 @@
 /************************************************************/
 // 2014.03.06修改版
 /*************************************************************/
+#include "include.h"
 
-#include "fm175xx.h"
-#include "User_Spi.h"
-#include "User_Uart.h"
-#include "delay.h"
-#include <string.h>
 unsigned char FM175XX_IRQ;
 
 #define MI_NOTAGERR 0xEE
@@ -363,6 +359,7 @@ unsigned char Pcd_ConfigISOType(unsigned char type)
 		Set_BitMask(TxAutoReg, 0x40);	 // TxASKReg 0x15 设置100%ASK有效
 		Write_Reg(TxModeReg, 0x00);		 // TxModeReg 0x12 设置TX CRC无效，TX FRAMING =TYPE A
 		Write_Reg(RxModeReg, 0x00);		 // RxModeReg 0x13 设置RX CRC无效，RX FRAMING =TYPE A
+		Write_Reg(RFCfgReg, 0x68);		 // 0x48
 		Set_BitMask(0x18, (6 << 4) | 4); // 译码强度
 	}
 	if (type == 1) // ISO14443_B
@@ -379,7 +376,7 @@ unsigned char Pcd_ConfigISOType(unsigned char type)
 		Write_Reg(RxModeReg, 0x83); // BIT1~0 = 2'b11:ISO/IEC 14443B
 		Write_Reg(TxAutoReg, 0x00);
 		Write_Reg(RxThresholdReg, 0x55);
-		Write_Reg(RFCfgReg, 0x48);		//?????????????
+		Write_Reg(RFCfgReg, 0x68);		// 0x48
 		Write_Reg(TxBitPhaseReg, 0x87); // 默认值
 		Write_Reg(GsNReg, 0x83);
 		Write_Reg(CWGsPReg, 0x10);

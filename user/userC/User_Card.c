@@ -1,8 +1,6 @@
-#include "user_card.h"
-#include "type_a.h"
+#include "include.h"
 
 TYPEA_CARD USER_CARD;
-
 void uid_exchange(uint8_t *dat, uint8_t len)
 {
 	uint8_t i, k;

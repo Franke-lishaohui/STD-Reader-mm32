@@ -1,7 +1,4 @@
-#include "User_Uart.h"
-#include "delay.h"
-
-uint8_t R_ADD = 0xFF;
+#include "include.h"
 
 volatile uint8_t CmdRdData[RDDATAMAX];
 volatile uint8_t RdDataHead;
@@ -18,7 +15,6 @@ void UART1_Init(uint32_t BaudRate)
     NVIC_InitTypeDef NVIC_InitStructure;
 
     RCC_AHBPeriphClockCmd(RCC_AHBENR_GPIOA, ENABLE);
-
     RCC_APB1PeriphClockCmd(RCC_APB1ENR_UART1, ENABLE);
 
     GPIO_PinAFConfig(GPIOA, GPIO_PinSource3, GPIO_AF_1);
@@ -51,15 +47,6 @@ void UART1_Init(uint32_t BaudRate)
 
     UART_ITConfig(UART1, UART_IT_RXIEN, ENABLE);
     UART_Cmd(UART1, ENABLE);
-
-    RCC_AHBPeriphClockCmd(RCC_RS485_EN, ENABLE);
-
-    GPIO_InitStructure.GPIO_Pin = Pin_RS485_EN;
-    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
-    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
-    GPIO_Init(GPIO_RS485_EN, &GPIO_InitStructure);
-
-    RS485_RX();
 }
 void UART1_IRQHandler(void)
 {
@@ -85,8 +72,14 @@ void UART1_Send_WEDS(void *buf, uint8_t cmd, uint16_t len)
     uint8_t *dat = (uint8_t *)buf;
     uint8_t buff[262] = {0};
     uint16_t num = 0;
+    
+    if (len > 254)
+    {
+        return; // 返回错误
+    }
+
     buff[0] = R_STY;
-    buff[1] = R_ADD;
+    buff[1] = 0x01;
     buff[2] = len + 2;
     buff[3] = cmd;
     buff[4] = 0x01;
@@ -112,26 +105,6 @@ void SendBuf(uint8_t *dat, uint16_t len)
         Send(dat[i]);
     }
 }
-void NO_ADD_Send_Key(uint8_t *dat, uint8_t len)
-{
-    uint8_t i = 0;
-    for (i = 0; i < len; i++)
-    {
-        if (dat[i] < 10)
-        {
-            Send(dat[i] + '0');
-        }
-        else if (dat[i] == 10)
-        {
-            Send('*');
-        }
-        else if (dat[i] == 11)
-        {
-            Send('#');
-        }
-    }
-}
-
 uint8_t GetBcc(uint8_t *dat, uint8_t len)
 {
     uint8_t i = 0;
@@ -149,9 +122,11 @@ uint8_t GetSum(uint8_t *dat, uint8_t len)
     return sum;
 }
 /////////////////////////////////////////////////////////////////////////////
-//                    UART0 Receive buff
+//  从UART1接收缓冲区中读取一定长度数据
+// 功能：
+// 从环形缓冲区中读取指定数量的数据到目标缓冲区
 /////////////////////////////////////////////////////////////////////////////
-uint8_t LUart0ReceiveBuff(uint8_t *buff, uint8_t no, uint8_t flag)
+uint8_t GetData_From_UARTBuff(uint8_t *buff, uint8_t no, uint8_t flag)
 {
     int num;
     int tail, i;
@@ -190,21 +165,21 @@ uint8_t LUart0ReceiveBuff(uint8_t *buff, uint8_t no, uint8_t flag)
 /////////////////////////////////////////////////////////////////////////////
 //                 UART0 Receive WEDS frame
 /////////////////////////////////////////////////////////////////////////////
-int LUart0GetWFrame(uint8_t *buf)
+uint8_t GetAFrame_From_UARTBuff(uint8_t *buf)
 {
     char i = 0;
-    int no;
+    uint8_t no = 0;
     uint8_t sum, bcc;
 
     do
     {
-        if (LUart0ReceiveBuff(buf, 1, 0) < 1) // 判断缓存有无数据
+        if (GetData_From_UARTBuff(buf, 1, 0) < 1) // 判断缓存有无数据
         {
             return 0;
         }
         if (buf[0] != R_STX) // 找帧头AAH
         {
-            LUart0ReceiveBuff(buf, 1, 1);
+            GetData_From_UARTBuff(buf, 1, 1);
         }
         else
         {
@@ -216,42 +191,37 @@ int LUart0GetWFrame(uint8_t *buf)
         }
     } while (1);
 
-    if (LUart0ReceiveBuff(buf, 6, 0) < 6) // 数据小于规定长度，等待下一次循环处理
+    if (GetData_From_UARTBuff(buf, 6, 0) < 6) // 数据小于规定长度，等待下一次循环处理
     {
         return 0;
     }
 
-    if (buf[1] != R_ADD && buf[1] != 0xff) // 判断地址是否正确
-    {
-        LUart0ReceiveBuff(buf, 1, 1);
-        return 0;
-    }
     no = buf[2] + 6;                        // 完整帧长度
-    if (LUart0ReceiveBuff(buf, no, 0) < no) // 等待下一次循环处理
+    if (GetData_From_UARTBuff(buf, no, 0) < no) // 等待下一次循环处理
     {
         return 0;
     }
     if (buf[no - 1] != R_EXT) // 判断是否是帧尾
     {
-        LUart0ReceiveBuff(NULL, 1, 1);
+        GetData_From_UARTBuff(NULL, 1, 1);
         return 0;
     }
 
     sum = GetSum(&buf[1], 2 + buf[2]); // sum
-    if (sum != buf[no - 2])            // XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+    if (sum != buf[no - 2])            
     {
-        LUart0ReceiveBuff(NULL, 1, 1);
-        return (-CMD_00H_VERIFY_FAULT); // 校验错误
+        GetData_From_UARTBuff(NULL, 1, 1);
+        return (CMD_00H_VERIFY_FAULT); // 校验错误
     }
 
     bcc = GetBcc(&buf[1], 2 + buf[2]); // BCC
-    if (bcc != buf[no - 3])            // XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+    if (bcc != buf[no - 3])            
     {
-        LUart0ReceiveBuff(NULL, 1, 1);
-        return (-CMD_00H_VERIFY_FAULT); // 校验错误
+        GetData_From_UARTBuff(NULL, 1, 1);
+        return (CMD_00H_VERIFY_FAULT); // 校验错误
     }
 
-    LUart0ReceiveBuff(NULL, no, 1); // 清除缓存中已被取出的数据
+    GetData_From_UARTBuff(NULL, no, 1); // 清除缓存中已被取出的数据
 
     return no; // 返回帧长度
 }

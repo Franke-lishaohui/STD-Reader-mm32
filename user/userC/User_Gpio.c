@@ -1,248 +1,254 @@
-#include "User_Gpio.h"
-#include "User_Uart.h"
-#include "delay.h"
 #include "include.h"
 /*GPIO初始化*/
 
-TIPS USER_TIPS;
+uint32_t g_led_lighting_ms = 0; // LED闪烁时间
 
-volatile uint8_t Tips_mode_ok; // 成功提示时控制蓝灯灭一下
-uint8_t gt_tip_running = 0;	   // 提示运行标志
-
-WG_LED WG_Led;
-volatile uint8_t KEY_VOICED = TIPS_KEY_VOICED; // 按键提示音开关
 void USER_GPIO_Init(void)
 {
-	USER_LED_Init();
-	USER_BUZZER_Init();
-	WG_LED_Init();
+    // LED初始化
+    USER_LED_Init();
+    // PSAM初始化
+    PSAM_Init();
 }
-/**********************************************LED相关函数****************************************************/
 /*LED初始化*/
 void USER_LED_Init(void)
 {
-	GPIO_InitTypeDef GPIO_InitStructure;
-	RCC_AHBPeriphClockCmd(/*RCC_LED_RED|*/ RCC_LED_BLUE /*|RCC_LED_WHITE*/, ENABLE);
+    GPIO_InitTypeDef GPIO_InitStructure;
+    RCC_AHBPeriphClockCmd(RCC_AHBPeriph_GPIOA, ENABLE);
 
-	GPIOA->AFRL = (GPIOA->AFRL & 0xFFFFFFFF);
-	GPIOA->AFRH = (GPIOA->AFRH | 0x0FF00000); //  PA14:SWCLK, PA13:PSWDIO
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_11;
+    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOA, &GPIO_InitStructure); // 初始化GPIO
 
-	GPIO_InitStructure.GPIO_Pin = Pin_LED_BLUE | GPIO_Pin_14;
-	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
-	GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
-	GPIO_Init(GPIO_LED_BLUE, &GPIO_InitStructure);
+    LED_OFF();
+}
 
-	LED_BLUE();
+void set_led_lighting_ms(uint32_t ms)
+{
+    g_led_lighting_ms = ms;
+}
+void LED_Function(void)
+{
+    if (g_led_lighting_ms) // 提示运行标志
+    {
+        LED_ON();
+    }
+    else
+    {
+        LED_OFF();
+    }
+}
+
+/*----------------PSAM------------------*/
+
+// 定义GPIO模式切换函数
+static void PSAM_SetPinMode(uint16_t pin, GPIOMode_TypeDef mode)
+{
+    GPIO_InitTypeDef GPIO_InitStruct;
+    GPIO_InitStruct.GPIO_Pin = pin;
+    GPIO_InitStruct.GPIO_Mode = mode;
+    GPIO_InitStruct.GPIO_Speed = GPIO_Speed_2MHz;
+    GPIO_Init(GPIOA, &GPIO_InitStruct);
+}
+
+void PSAM_GPIO_Config(void)
+{
+    GPIO_InitTypeDef GPIO_InitStruct;
+    RCC_AHBPeriphClockCmd(RCC_AHBPeriph_GPIOA, ENABLE);
+
+    GPIO_PinAFConfig(GPIOA, GPIO_PinSource1, GPIO_AF_2);
+    // PA1 初始化为浮空输入（默认接收模式）
+    PSAM_SetPinMode(GPIO_Pin_1, GPIO_Mode_IN_FLOATING);
+
+    // RST引脚配置
+    GPIO_InitStruct.GPIO_Pin = GPIO_Pin_4; // RST
+    GPIO_InitStruct.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_InitStruct.GPIO_Speed = GPIO_Speed_2MHz;
+    GPIO_Init(GPIOA, &GPIO_InitStruct);
+}
+
+void PSAM_CLK_Init(void)
+{
+    TIM_TimeBaseInitTypeDef TIM_InitStruct;
+    TIM_OCInitTypeDef TIM_OCInitStruct;
     
-    // 按键芯片上电
-    GPIO_ResetBits(GPIOA,GPIO_Pin_14);
+    // 1. 使能TIM1和GPIO时钟（TIM1_CH3N默认对应PA0）
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM1, ENABLE);
     
+    GPIO_PinAFConfig(GPIOA, GPIO_PinSource0, GPIO_AF_2);
+    // 2. 配置PA0为TIM1_CH3N输出（复用推挽）
+    PSAM_SetPinMode(GPIO_Pin_0, GPIO_Mode_AF_PP);
+
+    // 3. 配置TIM1时基（系统时钟48MHz，目标3.5795MHz）
+    TIM_InitStruct.TIM_Prescaler = 13; // 预分频值 = 13
+    TIM_InitStruct.TIM_Period = 1;     // 自动重装载值 = 1（50%占空比）
+    TIM_InitStruct.TIM_CounterMode = TIM_CounterMode_Up;
+    TIM_InitStruct.TIM_ClockDivision = TIM_CKD_DIV1;
+    TIM_InitStruct.TIM_RepetitionCounter = 0;
+    TIM_TimeBaseInit(TIM1, &TIM_InitStruct);
+
+    // 4. 配置PWM模式（通道3和互补通道3N）
+    TIM_OCInitStruct.TIM_OCMode = TIM_OCMode_PWM1;
+    TIM_OCInitStruct.TIM_OutputState = TIM_OutputState_Disable;  // 禁用主通道CH3
+    TIM_OCInitStruct.TIM_OutputNState = TIM_OutputNState_Enable; // 启用互补通道CH3N
+    TIM_OCInitStruct.TIM_Pulse = 1;                              // 50%占空比
+    TIM_OCInitStruct.TIM_OCPolarity = TIM_OCPolarity_High;
+    TIM_OCInitStruct.TIM_OCNPolarity = TIM_OCNPolarity_High;
+    TIM_OCInitStruct.TIM_OCIdleState = TIM_OCIdleState_Reset;
+    TIM_OCInitStruct.TIM_OCNIdleState = TIM_OCNIdleState_Reset;
+    TIM_OC3Init(TIM1, &TIM_OCInitStruct);
+
+    // 5. 启用TIM1主输出和计数器
+    TIM_CtrlPWMOutputs(TIM1, ENABLE);
+    TIM_Cmd(TIM1, ENABLE);
 }
 
-void LED_BLUE(void) // 蓝色LED
+void PSAM_UART2_Init(void)
 {
-	LED_BLUE_ON();
-}
-void LED_CLOSE(void) // 关闭LED
-{
-	LED_BLUE_OFF();
-}
-/******************************************蜂鸣器相关函数*******************************************************/
-void USER_BUZZER_Init(void)
-{
-	GPIO_InitTypeDef GPIO_InitStructure;
+    UART_InitTypeDef UART_InitStruct;
+    UART_StructInit(&UART_InitStruct);
 
-	RCC_AHBPeriphClockCmd(RCC_AHBPeriph_GPIOA, ENABLE);
+    UART_InitStruct.BaudRate = 9600; // PSAM常用波特率
+    UART_InitStruct.WordLength = UART_WordLength_8b;
+    UART_InitStruct.StopBits = UART_StopBits_1_5;
+    UART_InitStruct.Parity = UART_Parity_Even; // 智能卡常用偶校验
+    UART_InitStruct.Mode = UART_GCR_RX | UART_GCR_TX;
+    UART_InitStruct.HWFlowControl = UART_HWFlowControl_None;
+    UART_Init(UART2, &UART_InitStruct);
 
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_11;
-	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
-	GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
-	GPIO_Init(GPIOA, &GPIO_InitStructure); // 初始化GPIO
-
-	BUZZER_OFF();
-
-	set_tip_timer(TIPS_MODE_YOWL, 50); // 开机鸣叫 500ms
-}
-/*****************************************************************************************
-**  函数名称：Buzzer_Function
-**  函数作用：
-**  入口参数：
-**  返回值：
-******************************************************************************************/
-void Buzzer_Function(void)
-{
-	switch (USER_TIPS.mode)
-	{
-	case TIPS_MODE_YOWL: // 长鸣
-		LED_BLUE();
-		if (USER_TIPS.Timer / 10)
-		{
-			BUZZER_ON(); // 蜂鸣器鸣叫
-		}
-		else
-		{
-			BUZZER_OFF(); // 蜂鸣器停止鸣叫
-			USER_TIPS.mode = TIPS_MODE_NULL;
-		}
-		break;
-	case TIPS_MODE_CARD_OK: // 刷卡成功，长鸣
-
-		if (USER_TIPS.Timer)
-		{
-			if ((USER_TIPS.Timer / 10) == Tips_mode_ok || (USER_TIPS.Timer / 10) == 1)
-				LED_CLOSE();
-			else
-				LED_BLUE();
-			BUZZER_ON(); // 蜂鸣器鸣叫
-		}
-		else
-		{
-			LED_BLUE();
-			BUZZER_OFF(); // 蜂鸣器停止鸣叫
-			USER_TIPS.mode = TIPS_MODE_NULL;
-		}
-		break;
-
-	case TIPS_MODE_CARD_ERR: // 刷卡失败
-		if (USER_TIPS.Timer / 10)
-		{
-			if ((USER_TIPS.Timer / 10) % 2 == 0)
-			{
-				LED_BLUE();
-				BUZZER_ON(); // 蜂鸣器
-			}
-			else
-			{
-				LED_CLOSE();
-				BUZZER_OFF(); // 蜂鸣器停止鸣叫
-			}
-		}
-		else
-		{
-			LED_BLUE();
-			BUZZER_OFF(); // 蜂鸣器停止鸣叫
-			USER_TIPS.mode = TIPS_MODE_NULL;
-		}
-		break;
-
-		/*普通按键按下*/
-	case TIPS_MODE_KEY_USUAL:
-		if (KEY_VOICED != TIPS_KEY_NO_VOICED)
-		{
-			if (USER_TIPS.Timer)
-			{
-				LED_CLOSE();
-				BUZZER_ON();
-			}
-			else
-			{
-				LED_BLUE();
-				BUZZER_OFF();
-				USER_TIPS.mode = TIPS_MODE_NULL;
-			}
-		}
-		break;
-	/*WG发送后门控板无回应*/
-	case TIPS_MODE_KEY_DONE:
-		if (USER_TIPS.Timer / 10)
-		{
-			LED_CLOSE();
-			BUZZER_ON();
-		}
-		else
-		{
-			LED_BLUE();
-			BUZZER_OFF();
-			USER_TIPS.mode = TIPS_MODE_NULL;
-		}
-		break;
-
-	/*设置地址*/
-	case TIPS_MODE_SET_ADDR:
-		if (USER_TIPS.Timer / 10)
-		{
-			LED_BLUE();
-			BUZZER_ON();
-		}
-		else
-		{
-			LED_CLOSE();
-			BUZZER_OFF();
-			USER_TIPS.mode = TIPS_MODE_NULL;
-		}
-		break;
-
-	default:
-		break;
-	}
+    UART_SmartCardCmd(UART2, ENABLE); // 使能智能卡模式
+    UART_SetGuardTime(UART2, 0x1F);   // 根据PSAM要求设置保护时间
+    UART_Cmd(UART2, ENABLE);          // 使能UART2
 }
 
-void WG_LED_Init(void)
+// 切换到发送模式（PA1为推挽输出）
+void PSAM_Set_TX_Mode(void)
 {
-	GPIO_InitTypeDef GPIO_InitStructure;
-	RCC_AHBPeriphClockCmd(RCC_AHBENR_GPIOB, ENABLE);
-
-	GPIO_StructInit(&GPIO_InitStructure);
-
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0;
-	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU;
-	GPIO_Init(GPIOB, &GPIO_InitStructure);
-
+    PSAM_SetPinMode(GPIO_Pin_1, GPIO_Mode_AF_PP);
 }
 
-void Verify_Success(void) // 读卡成功后控制灯的闪烁
+// 切换到接收模式（PA1为浮空输入）
+void PSAM_Set_RX_Mode(void)
 {
-	unsigned int i = 1;
-	uint32_t Tem = 0; //
-	char Flag = 0;
-
-	for (i = 0; i < 0x2000; i++)
-	{
-		if (GPIO_ReadInputDataBit(GPIOB, GPIO_Pin_0))
-		{
-			Tem = Flag;
-		}
-		else
-		{
-			Flag = Tem + 1;
-		}
-		if (Flag >= 3)
-		{
-			break;
-		}
-	}
-	/*成功*/
-	if (Flag == 3)
-	{
-		set_tip_timer(TIPS_MODE_CARD_OK, TIPS_MODE_TIMER_OK);
-	}
-	/*失败*/
-	if (Flag == 2)
-	{
-		set_tip_timer(TIPS_MODE_CARD_ERR, TIPS_TIMER_CARD_ERR);
-	}
-
-	/*无响应*/
-	if (Flag == 0)
-	{
-		set_tip_timer(TIPS_MODE_KEY_DONE, 50);
-	}
+    PSAM_SetPinMode(GPIO_Pin_1, GPIO_Mode_IN_FLOATING);
 }
 
-uint8_t verify_flag = 0; // 定义标志
-void VerifySucced(void) // 读卡成功后控制灯的闪烁
+void PSAM_Reset(void)
 {
-	// verify_flag = 1;
-	Verify_Success();
+    uint32_t start_time = g_time_count;
+    // 1. 确保VCC已稳定（硬件控制）
+    // 2. 启动CLK信号（TIM1_CH3N输出3.5795MHz）
+    PSAM_CLK_Init(); // 参考前文的TIM1配置
+
+    // 3. RST拉低（PA4）
+    GPIO_ResetBits(GPIOA, GPIO_Pin_4);
+    delay_ms(12); // 保持低电平12ms（大于11.2ms）
+
+    // 4. RST拉高
+    GPIO_SetBits(GPIOA, GPIO_Pin_4);
+
+    // 5. 等待ATR（超时时间约200ms）
+    while ((g_time_count - start_time) < 200)
+    {
+        if (UART_GetFlagStatus(UART2, UART_FLAG_RXAVL) == SET)
+        {
+            // 读取ATR数据
+            break;
+        }
+    } // 等待PSAM上电复位
 }
 
-void set_tip_timer(uint8_t mode, uint32_t timer)
+int PSAM_SendAPDU(uint8_t *cmd, uint8_t len)
 {
-	// 设置提示时间
-	if (!gt_tip_running)
-	{
-		USER_TIPS.mode = mode;	 // 设置提示模式
-		USER_TIPS.Timer = timer; // 设置提示时间
-		gt_tip_running = 1;		 // 设置提示运行标志
-	}
+    uint8_t i = 0;
+    if (cmd == NULL || len == 0)
+        return USER_ERROR;
+
+    PSAM_Set_TX_Mode(); // 切换到发送模式
+    for (i = 0; i < len; i++)
+    {
+        UART_SendData(UART2, cmd[i]);
+        while (UART_GetFlagStatus(UART2, UART_FLAG_TXEMPTY) == RESET)
+            ; // 等待发送完成
+    }
+    PSAM_Set_RX_Mode(); // 切回接收模式
+    return USER_OK;
+}
+
+int PSAM_RecvResp(uint8_t *buf, uint8_t maxlen)
+{
+    uint8_t cnt = 0;
+    uint32_t start_time = g_time_count;
+
+    if (buf == NULL || maxlen == 0)
+        return USER_ERROR;
+
+    while (cnt < maxlen)
+    {
+        if (UART_GetFlagStatus(UART2, UART_FLAG_RXAVL) == SET)
+        {
+            buf[cnt++] = UART_ReceiveData(UART2);
+        }
+        // 超时处理，假设1秒超时
+        if ((g_time_count - start_time) > 2000) // 2秒超时
+        {
+            break;
+        }
+    }
+    return cnt;
+}
+// PSAM初始化
+int PSAM_Init(void)
+{
+    PSAM_GPIO_Config();
+    PSAM_UART2_Init();
+    PSAM_Reset();
+    return USER_OK;
+}
+
+void PSAM_Test(void)
+{
+    uint8_t apdu_cmd[] = {0x00, 0xA4, 0x04, 0x00, 0x08, 0xA0, 0x00, 0x00, 0x00, 0x18, 0x43, 0x4D, 0x00};
+    uint8_t resp[32];
+    PSAM_SendAPDU(apdu_cmd, sizeof(apdu_cmd));
+    PSAM_RecvResp(resp, sizeof(resp));
+    // 处理resp数据
+}
+// PSAM数据交换检查
+int PSAMDataExchangeCheck(unsigned char *ptCmd)
+{
+    unsigned char Status;
+    unsigned char TPDU_Send[128];
+    uint8_t len = ptCmd[2] - 2;
+
+    if (ptCmd == NULL)
+        return USER_ERROR;
+
+    // 长度检查
+    if (len > 128 || len <= 0)
+        return USER_ERROR;
+
+    memcpy(TPDU_Send, &ptCmd[5], len);
+
+    SendBuf(TPDU_Send, len);
+
+    if (PSAM_SendAPDU(TPDU_Send, len) != USER_OK)
+        return USER_ERROR;
+
+    delay_ms(10);
+    Send(0x44);
+    Status = PSAM_RecvResp(TPDU_Send, sizeof(TPDU_Send));
+
+    // 响应检查逻辑
+    if (Status >= 2 && Status <= sizeof(TPDU_Send))
+    {
+        if (TPDU_Send[Status - 2] == 0x90 && TPDU_Send[Status - 1] == 0x00)
+        {
+            ptCmd[2] = Status;
+            memcpy(&ptCmd[5], TPDU_Send, Status);
+            return USER_OK;
+        }
+    }
+    return USER_ERROR;
 }

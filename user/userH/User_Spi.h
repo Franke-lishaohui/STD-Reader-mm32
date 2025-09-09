@@ -2,9 +2,9 @@
 #define __USER_SPI_H
 #include "include.h"
 
-// SPI_CS    PA0
+// SPI_CS    PA5
 #define SPI_CS_PORT GPIOA
-#define SPI_CS_PIN GPIO_Pin_0
+#define SPI_CS_PIN GPIO_Pin_5
 
 // SPI_CLK    PA8
 #define SPI_CLK_PORT GPIOA
@@ -29,9 +29,10 @@
 #define CD_EnNSS() GPIO_ResetBits(SPI_CS_PORT, GPIO_Pin_4) //!< SPI 通信NSS 使能（清零）
 #define CD_DisNSS() GPIO_SetBits(SPI_CS_PORT, GPIO_Pin_4)  //!< SPI 通信NSS 禁止（置位）
 
-extern void USER_SPI_Init(void);
-extern uint8_t spi_GetReg(uint8_t ucRegAddr);
-extern uint8_t spi_SetReg(uint8_t Address, uint8_t value);
-extern uint8_t spi_ceshi(void);
+extern uint8_t g_card_leaved; // 卡片离开标志
+
+void USER_SPI_Init(void);
+uint8_t spi_GetReg(uint8_t ucRegAddr);
+uint8_t spi_SetReg(uint8_t Address, uint8_t value);
 
 #endif

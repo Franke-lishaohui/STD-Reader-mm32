@@ -1,9 +1,4 @@
-#include "cpu_card.h" //
-#include "User_Uart.h"
-#include "fm175xx.h"
 #include "include.h"
-#include "type_a.h"
-#include <string.h>
 
 struct CPU_CARD_STR CPU_CARD_data;
 #define CPU_Card_Debug 0

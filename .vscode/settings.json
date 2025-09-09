@@ -1,6 +1,7 @@
 {
     "files.associations": {
         "delay.h": "c",
-        "include.h": "c"
+        "include.h": "c",
+        "mm32_reg.h": "c"
     }
 }

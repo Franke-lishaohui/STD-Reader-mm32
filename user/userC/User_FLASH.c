@@ -1,9 +1,5 @@
-#include "User_Flash.h"
-#include "User_Gpio.h"
-#include <stdlib.h>
+#include "include.h"
 
-uint8_t AddWriteFlag = 0;
-uint8_t G_set_card_no[4] = {0xFF, 0xFF, 0xFF, 0xFF}; // 设置卡号
 
 /*****************************************************************************************
 **  函数名称：	USER_FLASH_Read
@@ -107,41 +103,17 @@ uint8_t User_FLASH_Erase_u32(uint32_t addr)
 **  入口参数：	无
 **  返回值：		无
 ******************************************************************************************/
-
 void User_Flash_Function(void)
 {
-//#if ONLY_CPU
-//	/*设置WG读卡模式*/
-//	if (USER_FLASH_Read(FLASH_WG_TYPE) != 0xffffffff)
-//	{
-//		WG_OUT_type = USER_FLASH_Read(FLASH_WG_TYPE);
-//	}
-//	else
-//	{
-//		WG_OUT_type = WG_OUT_CPU; // 此处修改
-//		USER_FLASH_Write(FLASH_WG_TYPE, WG_OUT_type);
-//	}
-//#else
-//	/*设置WG读卡模式*/
-//	if (USER_FLASH_Read(FLASH_WG_TYPE) != 0xffffffff)
-//	{
-//		WG_OUT_type = USER_FLASH_Read(FLASH_WG_TYPE);
-//	}
-//	else
-//	{
-//		WG_OUT_type = WG_OUT_ALL;
-//		USER_FLASH_Write(FLASH_WG_TYPE, WG_OUT_type);
-//	}
-//#endif
-	
-	/*按键提示音*/
-	if (USER_FLASH_Read(FLASH_KEY_VOICED) != 0xFFFFFFFF)
+	/* 设置读卡模式 */
+	if (USER_FLASH_Read(FLASH_READER_MODE) != 0xffffffff)
 	{
-		KEY_VOICED = USER_FLASH_Read(FLASH_KEY_VOICED);
+		G_Reader_Mode = USER_FLASH_Read(FLASH_READER_MODE);
 	}
 	else
 	{
-		KEY_VOICED = TIPS_KEY_VOICED;
-		USER_FLASH_Write(FLASH_KEY_VOICED, KEY_VOICED);
+		G_Reader_Mode = 0x00;
+		USER_FLASH_Write(FLASH_READER_MODE, G_Reader_Mode);
 	}
+	
 }

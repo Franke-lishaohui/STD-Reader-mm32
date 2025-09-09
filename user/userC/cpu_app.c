@@ -1,10 +1,4 @@
 #include "include.h"
-#include <string.h>
-#include "User_Uart.h"
-#include "User_Uart.h"
-#include "cpu_card.h"
-#include "type_a.h"
-#include <string.h>
 
 #define APDU_Debug 0
 

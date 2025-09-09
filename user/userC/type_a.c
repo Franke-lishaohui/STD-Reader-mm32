@@ -1,40 +1,39 @@
-/*************************************************************/
-// 2014.03.06修改版
-/*************************************************************/
-#include "type_a.h"
-#include "User_Timer.h"
-#include "User_Uart.h"
-#include "delay.h"
-#include "fm175xx.h"
-#include <string.h>
+#include "include.h"
 
 unsigned char picc_atqa[2], picc_uid[15], picc_sak[3];
 // ATQA是只有两个字节，UID却是4个字节加一个BCC校验值所以针对7字节UID防碰撞时就需要最多15字节的UID来存放
 // SAK是一个字节的SAK+CRC_A(2字节)
-/****************************************************************************************/
-/*名称：TypeA_Request																	*/
-/*功能：TypeA_Request卡片寻卡															*/
-/*输入：																				*/
-/*       			    			     												*/
-/*	       								 												*/
-/*输出：																			 	*/
-/*	       	pTagType[0],pTagType[1] =ATQA                                         		*/
-/*       	USER_OK: 应答正确                                                              	*/
-/*	 		USER_ERROR: 应答错误																*/
-/****************************************************************************************/
+
+/**
+ * TypeA_Request - 发送TypeA请求命令并接收标签类型信息
+ * @pTagType: 指向存储返回标签类型的缓冲区指针
+ *
+ * 该函数用于向TypeA标签发送请求命令(0x26)，并接收标签返回的类型信息。
+ * 主要用于RFID读卡器与TypeA标签的初始通信握手。
+ *
+ * 返回值:
+ *   USER_OK - 操作成功，标签类型信息已存储到pTagType指向的缓冲区
+ *   其他值 - 操作失败，具体错误码由Pcd_Comm函数返回
+ */
 unsigned char TypeA_Request(unsigned char *pTagType)
 {
 	unsigned char result, send_buff[1], rece_buff[2];
 	unsigned int rece_bitlen;
+
+	// 配置通信模式，关闭CRC校验和位接收模式
 	Clear_BitMask(TxModeReg, 0x80); // 关闭TX CRC
 	Clear_BitMask(RxModeReg, 0x80); // 关闭RX CRC
 	Set_BitMask(RxModeReg, 0x08);	// 关闭位接收
 	Clear_BitMask(Status2Reg, 0x08);
 	Write_Reg(BitFramingReg, 0x07);
+
+	// 发送TypeA请求命令(0x26)
 	send_buff[0] = 0x26;
 	Pcd_SetTimer(1);
 	Clear_FIFO();
 	result = Pcd_Comm(Transceive, send_buff, 1, rece_buff, &rece_bitlen);
+
+	// 验证通信结果并处理返回数据
 	if ((result == USER_OK) && (rece_bitlen == 2 * 8))
 	{
 		*pTagType = rece_buff[0];
@@ -43,31 +42,37 @@ unsigned char TypeA_Request(unsigned char *pTagType)
 
 	return result;
 }
-/****************************************************************************************/
-/*名称：TypeA_WakeUp																	*/
-/*功能：TypeA_WakeUp卡片寻卡															*/
-/*输入：																				*/
-/*       			    			     												*/
-/*	       								 												*/
-/*输出：																			 	*/
-/*	       	pTagType[0],pTagType[1] =ATQA                                         		*/
-/*       	USER_OK: 应答正确                                                              	*/
-/*	 		USER_ERROR: 应答错误																*/
-/****************************************************************************************/
+
+/**
+ * TypeA_WakeUp - 唤醒TypeA标签并获取标签类型
+ * @pTagType: 指向存储标签类型的缓冲区指针，用于返回识别到的标签类型信息
+ *
+ * 该函数通过发送唤醒命令来激活附近的TypeA标签，并读取标签返回的类型信息。
+ * 主要用于RFID读卡器与标签的初始通信建立过程。
+ *
+ * 返回值:
+ *   USER_OK - 成功唤醒标签并获取类型信息
+ *   其他值 - 操作失败或未检测到标签
+ */
 unsigned char TypeA_WakeUp(unsigned char *pTagType)
 {
 	unsigned char result, send_buff[1], rece_buff[2];
 	unsigned int rece_bitlen;
+
+	// 配置通信模式：关闭CRC校验，设置接收过滤条件
 	Clear_BitMask(TxModeReg, 0x80); // 关闭TX CRC
 	Clear_BitMask(RxModeReg, 0x80); // 关闭RX CRC
 	Set_BitMask(RxModeReg, 0x08);	// 不接收小于4bit的数据
 	Clear_BitMask(Status2Reg, 0x08);
 	Write_Reg(BitFramingReg, 0x07);
+
+	// 发送TypeA标签唤醒命令(0x52)
 	send_buff[0] = 0x52;
 	Pcd_SetTimer(1);
 	Clear_FIFO();
 	result = Pcd_Comm(Transceive, send_buff, 1, rece_buff, &rece_bitlen);
 
+	// 检查通信结果并提取标签类型信息
 	if ((result == USER_OK) && (rece_bitlen == 2 * 8))
 	{
 		*pTagType = rece_buff[0];
@@ -258,9 +263,9 @@ unsigned char TypeA_Anticollision(unsigned char selcode, unsigned char *pSnr)
 /*      pSnr[0],pSnr[1],pSnr[2],pSnr[3]pSnr[4] =UID 			    			     	*/
 /*	       								 												*/
 /*输出：																			 	*/
-/*	       	pSak[0],pSak[1],pSak[2] =SAK			                            		*/
-/*       	USER_OK: 应答正确                                                              	*/
-/*	 		USER_ERROR: 应答错误																*/
+/*	       	pSak[0],pSak[1],pSak[2] =SAK			                            	    */
+/*       	USER_OK: 应答正确                                                           */
+/*	 		USER_ERROR: 应答错误														*/
 /****************************************************************************************/
 unsigned char TypeA_Select(unsigned char selcode, unsigned char *pSnr, unsigned char *pSak)
 {
@@ -319,7 +324,7 @@ unsigned char TypeA_Halt(void)
 /*名称：TypeA_CardActive																*/
 /*功能：TypeA_CardActive卡片激活														*/
 /*输入：																				*/
-/*       			    			     												*/
+/*   wakeup: 0x00=request, 0x01=wakeup													*/
 /*	       								 												*/
 /*输出：	pTagType[0],pTagType[1] =ATQA 											 	*/
 /*	       	pSnr[0],pSnr[1],pSnr[2],pSnr[3]pSnr[4] =UID 		                   		*/
@@ -327,18 +332,63 @@ unsigned char TypeA_Halt(void)
 /*       	USER_OK: 应答正确                                                              	*/
 /*	 		USER_ERROR: 应答错误																*/
 /****************************************************************************************/
-unsigned char TypeA_CardActive(unsigned char *pTagType, unsigned char *pSnr, unsigned char *pSak)
+/**
+ * @brief 激活TypeA卡（如Mifare卡），完成寻卡、防冲突和选卡流程
+ *
+ * 该函数用于激活附近的TypeA类型的RFID卡片。根据唤醒标志决定使用唤醒命令还是请求命令，
+ * 然后执行防冲突和选择操作以获取卡片的UID和SAK信息。
+ *
+ * @param pTagType [out] 返回卡片类型标识（ATQA）
+ * @param pSnr     [out] 返回卡片序列号（UID），最大支持10字节
+ * @param pSak     [out] 返回选卡响应（SAK），每个层级一个字节
+ * @param wakeup   [in]  唤醒标志：非0表示使用唤醒命令(WakeUp)，0表示使用请求命令(Request)
+ *
+ * @return USER_OK 成功激活卡片；USER_ERROR 操作失败或超时
+ */
+unsigned char TypeA_CardActive(unsigned char *pTagType, unsigned char *pSnr, unsigned char *pSak, uint8_t wakeup)
 {
 	unsigned char result;
-	Set_Rf(3); // turn on radio
+	uint8_t retry = 0;
+
+	// 设置超时时间为50ms
+	uint32_t timeout = g_time_count + 50;
+	uint8_t tag_type = 0;
+
+	// 打开射频并配置为ISO14443A模式
+	if (wakeup)
+		FM175X_SoftReset(); // 软件复位射频芯片
+	Set_Rf(3);			// turn on radio
 	Pcd_ConfigISOType(0);
-	result = TypeA_Request(pTagType); // 寻卡 Standard	 send request command Standard mode
+	Pcd_SetTimer(1);
+
+	Clear_FIFO();
+	Write_Reg(ComIrqReg, 0x7F);
+	// 尝试唤醒或请求卡片，最多重试5次直到成功或超时
+	do
+	{
+		result = (wakeup) ? TypeA_WakeUp(pTagType) : TypeA_Request(pTagType);
+		if (result == USER_OK || g_time_count > timeout)
+			break;
+	} while (wakeup && retry++ < 5);
+
+	// 如果未成功检测到卡片，则复位射频芯片并返回错误
 	if (result != USER_OK)
 	{
+		Pcd_ConfigISOType(0); // 重新配置ISO模式
+		g_card_leaved = 1;
 		return USER_ERROR;
 	}
-	if ((pTagType[0] & 0xC0) == 0x00) // M1卡,ID号只有4位
+	else{
+		g_card_leaved = 0;
+	}
+
+	// 根据卡片类型（ATQA高两位）判断UID长度，并执行相应层级的防冲突与选卡流程
+	tag_type = pTagType[0] & 0xC0;
+	switch (tag_type) // M1卡,ID号只有4位
 	{
+	case 0x00:
+	{
+		// 单级UID卡处理流程
 		result = TypeA_Anticollision(0x93, pSnr);
 		if (result == USER_ERROR)
 		{
@@ -350,8 +400,10 @@ unsigned char TypeA_CardActive(unsigned char *pTagType, unsigned char *pSnr, uns
 			return USER_ERROR;
 		}
 	}
-	if ((pTagType[0] & 0xC0) == 0x40) // ID号有7位
+	break;
+	case 0x40: // ID号有7位
 	{
+		// 双级UID卡处理流程
 		result = TypeA_Anticollision(0x93, pSnr);
 		if (result == USER_ERROR)
 		{
@@ -373,8 +425,10 @@ unsigned char TypeA_CardActive(unsigned char *pTagType, unsigned char *pSnr, uns
 			return USER_ERROR;
 		}
 	}
-	if ((pTagType[0] & 0xC0) == 0x80) // ID号有10位
+	break;
+	case 0x80: // ID号有10位
 	{
+		// 三级UID卡处理流程
 		result = TypeA_Anticollision(0x93, pSnr);
 		if (result == USER_ERROR)
 		{
@@ -406,6 +460,13 @@ unsigned char TypeA_CardActive(unsigned char *pTagType, unsigned char *pSnr, uns
 			return USER_ERROR;
 		}
 	}
+
+	break;
+	default:
+		break;
+	}
+
+	// 激活成功后设置射频关闭延时
 	if (result == USER_OK)
 		Off_Rf_Delay = OFF_RF_DELAY;
 	return result;

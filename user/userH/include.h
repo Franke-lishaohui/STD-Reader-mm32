@@ -1,7 +1,6 @@
 #ifndef __INCLUDE_H
 #define __INCLUDE_H
 
-#include "mm32_reg.h"
 #include "hal_adc.h"
 #include "hal_crc.h"
 #include "hal_dbg.h"
@@ -19,14 +18,31 @@
 #include "hal_uid.h"
 #include "hal_ver.h"
 #include "hal_wwdg.h"
+#include "mm32_reg.h"
 
-#define ONLY_CPU	0		//只读cpu
-#define IWDG_WD	1		//看门狗
-#define WG 1				//韦根
-#define KEY	1				//按键
-#define Feed_IDOG()		IWDG_ReloadCounter()	
-#define USER_OK 		0
-#define USER_ERROR	1
-extern uint32_t bytes_to_uint32_le(const uint8_t aa[4]);
-extern void uint32_to_bytes_le(uint32_t val, uint8_t aa[4]);
+#include "User_Card.h"
+#include "User_FLASH.h"
+#include "User_Gpio.h"
+#include "User_IAP.h"
+#include "User_Spi.h"
+#include "User_Timer.h"
+#include "User_Uart.h"
+#include "command.h"
+#include "cpu_app.h"
+#include "cpu_card.h"
+#include "delay.h"
+#include "fm175xx.h"
+#include "mifare_card.h"
+#include "type_a.h"
+#include <stdlib.h>
+#include <string.h>
+
+#define ONLY_CPU 0 // 只读cpu
+#define IWDG_WD 1  // 看门狗
+#define WG 1       // 韦根
+#define KEY 1      // 按键
+#define Feed_IDOG() IWDG_ReloadCounter()
+#define USER_OK 0
+#define USER_ERROR 1
+extern uint8_t g_CPU_card_rats; // CPU卡RATS标志
 #endif

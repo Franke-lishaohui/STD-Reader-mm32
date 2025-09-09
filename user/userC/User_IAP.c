@@ -1,8 +1,5 @@
-#include "User_IAP.h"
-#include "User_FLASH.h"
-#include "User_Uart.h"
 #include "include.h"
-#define App_Update 0x12345678 // 第一个应用程序起始地址(存放在FLASH)  8K的空间
+#define App_Update 0xa55a // 第一个应用程序起始地址(存放在FLASH)  8K的空间
 
 typedef void (*iapfun)(void); // 定义一个函数类型的参数
 
