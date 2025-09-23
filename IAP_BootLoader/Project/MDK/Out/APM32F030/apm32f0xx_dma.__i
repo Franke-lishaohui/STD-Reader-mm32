@@ -1,0 +1,4 @@
+--c99 --gnu -c --cpu Cortex-M0+ -D__EVAL -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ..\..\Include -I ..\..\..\..\..\Boards -I ..\..\..\..\..\Libraries\APM32F0xx_StdPeriphDriver\inc -I ..\..\..\..\..\Libraries\CMSIS\Include -I ..\..\..\..\..\Libraries\Device\Geehy\APM32F0xx\Include -I ..\..\..\..\..\Libraries\CMSIS\Include
+-IC:\Users\Admin\AppData\Local\Arm\Packs\Geehy\APM32F0xx_DFP\1.0.9\Device\Device\Geehy\APM32F0xx\Include
+-D__UVISION_VERSION="534" -DAPM32F030X8 -DBOARD_APM32F030_MINI -DAPM32F030x8
+-o .\out\apm32f030\apm32f0xx_dma.o --omf_browse .\out\apm32f030\apm32f0xx_dma.crf --depend .\out\apm32f030\apm32f0xx_dma.d "..\..\..\..\..\Libraries\APM32F0xx_StdPeriphDriver\src\apm32f0xx_dma.c"

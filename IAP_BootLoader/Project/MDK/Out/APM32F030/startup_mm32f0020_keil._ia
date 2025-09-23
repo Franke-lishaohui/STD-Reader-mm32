@@ -1,0 +1,4 @@
+--cpu Cortex-M0+ --pd "__EVAL SETA 1" -g --apcs=interwork --pd "__MICROLIB SETA 1"
+-IC:\Users\Admin\AppData\Local\Arm\Packs\Geehy\APM32F0xx_DFP\1.0.9\Device\Device\Geehy\APM32F0xx\Include
+--pd "__UVISION_VERSION SETA 534" --pd "APM32F030X8 SETA 1"
+--list .\listings\apm32f030\startup_mm32f0020_keil.lst --xref -o .\out\apm32f030\startup_mm32f0020_keil.o --depend .\out\apm32f030\startup_mm32f0020_keil.d "..\..\..\Device\MM32F0020\Source\KEIL_StartAsm\startup_mm32f0020_keil.s"
