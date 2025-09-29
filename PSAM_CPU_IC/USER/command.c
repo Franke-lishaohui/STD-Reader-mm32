@@ -3,7 +3,7 @@
 char HTbuf[] = {0x04, 0x01}; // 硬件版本
 
 // 新版本硬件，
-char Ver[] = "3G-Reader-MM32-2025092317-STD";
+char Ver[] = "3G-Reader-MM32-2025092914-STD";
 
 /**
  * @brief 清理IRQ FIFO相关状态和缓冲区
