@@ -283,7 +283,7 @@ s32 main(void)
         Deal_Comm_cmd();
 
         // 延时10ms
-        DELAY_Ms(10); 
+        DELAY_Ms(1); 
     }
 }
 

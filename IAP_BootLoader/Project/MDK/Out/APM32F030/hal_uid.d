@@ -1,9 +1,0 @@
-.\out\apm32f030\hal_uid.o: ..\..\..\Device\MM32F0020\HAL_Lib\Src\hal_uid.c
-.\out\apm32f030\hal_uid.o: ..\..\..\Device\MM32F0020\HAL_Lib\Inc\hal_uid.h
-.\out\apm32f030\hal_uid.o: ..\..\..\Device\MM32F0020\Include\types.h
-.\out\apm32f030\hal_uid.o: C:\Keil_v5\ARM\ARMCC\Bin\..\include\stdint.h
-.\out\apm32f030\hal_uid.o: C:\Keil_v5\ARM\ARMCC\Bin\..\include\stdbool.h
-.\out\apm32f030\hal_uid.o: ..\..\..\Device\MM32F0020\Include\reg_common.h
-.\out\apm32f030\hal_uid.o: ..\..\..\Device\CMSIS\KEIL_Core\core_cm0.h
-.\out\apm32f030\hal_uid.o: ..\..\..\Device\CMSIS\KEIL_Core\cmsis_compiler.h
-.\out\apm32f030\hal_uid.o: ..\..\..\Device\CMSIS\KEIL_Core\cmsis_armcc.h

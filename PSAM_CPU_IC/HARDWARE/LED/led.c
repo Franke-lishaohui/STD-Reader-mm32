@@ -69,11 +69,11 @@ void LED_Function(void)
 {
     if (g_led_lighting_ms > 0)
     {
-        LED1_ON();
-        // if (g_led_lighting_ms % 10 == 0)
-        // {
-        //     LED1_TOGGLE();
-        // }
+        // LED1_ON();
+        if (g_led_lighting_ms % 10 == 0)
+        {
+            LED1_TOGGLE();
+        }
     }
     else
     {

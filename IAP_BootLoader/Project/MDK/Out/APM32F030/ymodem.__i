@@ -1,4 +1,0 @@
---c99 --gnu -c --cpu Cortex-M0+ -D__EVAL -D__MICROLIB -g -O0 --apcs=interwork --split_sections -I ..\..\Include -I ..\..\..\Device\CMSIS\KEIL_Core -I ..\..\..\Device\MM32F0020\HAL_Lib\Inc -I ..\..\..\Device\MM32F0020\Include
--IC:\Users\Admin\AppData\Local\Arm\Packs\Geehy\APM32F0xx_DFP\1.0.9\Device\Device\Geehy\APM32F0xx\Include
--D__UVISION_VERSION="534" -DAPM32F030X8 -DBOARD_APM32F030_MINI -DAPM32F030x8
--o .\out\apm32f030\ymodem.o --omf_browse .\out\apm32f030\ymodem.crf --depend .\out\apm32f030\ymodem.d "..\..\Source\ymodem.c"
