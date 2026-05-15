@@ -315,6 +315,13 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
         return USER_ERROR;
     }
 
+    /* 诊断: WUPB ATQB 响应 */
+    Send(0xAA);
+    Send(status);
+    Send(atqb_len);
+    for (i = 0; i < atqb_len && i < 16; i++)
+        Send(atqb[i]);
+
     /* 2. WUPB 完成后给卡片留足切换时间 */
     DELAY_Ms(50);
 
