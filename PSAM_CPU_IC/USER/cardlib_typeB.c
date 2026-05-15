@@ -173,8 +173,8 @@ unsigned char TypeB_Attrib(unsigned char *pAtqb, unsigned char *pPupi)
     buf[3] = pPupi[2];
     buf[4] = pPupi[3];
     buf[5] = 0x00;                // Param1
-    buf[6] = 0x08;                // Param2: FSDI=0, CID_enable=1 (已验证)
-    buf[7] = 0x01;                // Param3: 14443-4
+    buf[6] = 0x00;                // Param2: FSDI=0, CID=0
+    buf[7] = 0x00;                // Param3: 不支持14443-4
     buf[8] = 0x00;                // CID = 0
 
     /* 诊断: 打印 ATTRIB 命令内容 */
