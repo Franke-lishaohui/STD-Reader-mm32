@@ -29,6 +29,7 @@
 #include "cardlib_fm175xx.h"
 #include "cardlib_mifare.h"
 #include "cardlib_typeA.h"
+#include "cardlib_typeB.h"
 #include "command.h"
 #include "cpu_app.h"
 #include <stdlib.h>

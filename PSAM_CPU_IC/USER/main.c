@@ -133,7 +133,6 @@ void IWDG_ResetTest(void)
     // Check if the system has resumed from IWDG reset
     if (RCC_GetFlagStatus(RCC_FLAG_IWDGRST) != RESET) {
         // IWDGRST flag set
-        printf("IWDGRST\r\n");
         // Clear reset flags
         RCC_ClearFlag();
     }
@@ -149,65 +148,36 @@ void IWDG_ResetTest(void)
 
 }
 
-// 处理刷卡流程
+// 处理刷卡流程 (仅支持 ISO 14443 TypeB 协议)
 void deal_card_swipe(void)
 {
-    const uint8_t buff[13] = {0xAA, 0x01, 0x07, 0x31, 0x01, 0x00, 0x84, 0x00, 0x00, 0x04, 0xB6, 0xC2, 0xA5};
     uint8_t status = 0;
-    uint8_t buff1[50] = {0};
-    uint8_t len;
-    uint8_t card_type = 0x94;
 
     g_CPU_card_rats = 0;
-    Read_Card_Timer = 200; // 没200ms进行一次寻卡操作
-    status = TypeA_CardActive(picc_atqa, picc_uid, picc_sak, 0x00);
+    Read_Card_Timer = 200; // 每200ms进行一次寻卡操作
+
+    /* 尝试 TypeB 寻卡 */
+    status = TypeB_CardActive(picc_pupi);
     if (status == USER_OK)
     {
-        if ((picc_sak[0] & 0x20) == 0x20)
+        if (TypeB_CardData_Len > 0)
         {
-            card_type = 0x95;
+            // 上报 APDU 读取的身份证物理号数据, 卡类型 0x96
+            UART1_Send_WEDS(TypeB_CardData, CARD_TYPE_TYPEB, TypeB_CardData_Len);
         }
         else
         {
-            card_type = 0x94;
+            // 无 APDU 数据时上报 PUPI
+            UART1_Send_WEDS(picc_pupi, CARD_TYPE_TYPEB, 4);
         }
-        // 读CPU卡
-        if (G_Reader_Mode == 0x01)
-        {
-            if (card_type == 0x95)
-            {
-                status = CPU_CARD_Rats(0x02, 0x80, &len, buff1);
-                if (status == USER_OK)
-                {
-                    g_CPU_card_rats = 1;
-                    memcpy(buff1, buff, sizeof(buff));
-                    status = CmdPiccDataExchange_check(buff1);
-                }
-            }
-            else
-            {
-                status = USER_ERROR;
-            }
-        }
-        /*直接发送数据*/
-        if (status == USER_OK)
-        {
-            User_Card_Uid();
-            memcpy(buff1, USER_CARD.UID.Uid, USER_CARD.UID.len);
-            UART1_Send_WEDS(buff1, card_type, USER_CARD.UID.len);
-            set_led_lighting_ms(500);
-        }
-        else
-        {
-            UART1_Send_WEDS(NULL, 0x00, 0x00);
-        }
-        TypeA_Halt(); // 停止
+        set_led_lighting_ms(500);
     }
+
     if (Off_Rf_Delay == 0)
     {
-        Set_Rf(0); // 关闭射频
-    	FM175X_SoftReset(); // 软件复位射频芯片
-		Pcd_ConfigISOType(0);
+        Set_Rf(0);            // 关闭射频
+        FM175X_SoftReset();   // 软件复位射频芯片
+        Pcd_ConfigISOType(0);
         Off_Rf_Delay = OFF_RF_DELAY;
     }
     return;
@@ -239,21 +209,18 @@ s32 main(void)
 
     // UART 初始化
     UART1_Init(115200);
-    Send(0x11);
     
     // Psam 初始化 
     // PSAM_Init();
     
     // 1ms定时器初始化
     timer14_1ms_init();
-    Send(0x22);
     
     // SPI初始化
     USER_SPI_Init();
     
     // 17580初始化
     IC_Reader_reset(); 
-    Send(0x33);
 
     // FLASH参数初始化
     User_FLASH_Erase_u32(FLASH_APP_UPDATE); // 清除升级标志位

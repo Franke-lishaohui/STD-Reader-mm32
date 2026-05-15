@@ -7,7 +7,7 @@ void IC_Reader_reset(void)
 {
     /* 17580≥ı ºªØ */
     pcd_RST();
-    Pcd_ConfigISOType(0);
+    Pcd_ConfigISOType(1);
     Set_Rf(3);
 }
 

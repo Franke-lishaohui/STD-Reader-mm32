@@ -267,6 +267,7 @@ unsigned char Pcd_Comm(unsigned char Command,
 	{
 		n = Read_Reg(ComIrqReg);
 		i--;
+		if ((i & 0xFF) == 0) Feed_IDOG(); // 每256次轮询喂一次狗, 防止APDU长通信时看门狗复位
 	} while ((i != 0) && !(n & 0x01) && !(n & waitFor)); // i==0表示延时到了，n&0x01!=1表示PCDsettimer时间未到
 														 // n&waitFor!=1表示指令执行完成
 

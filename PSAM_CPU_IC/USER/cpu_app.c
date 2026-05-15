@@ -7,6 +7,7 @@ unsigned char CPU_Send_Buff[255], CPU_Rece_Buff[255], CPU_Send_Len, CPU_Rece_Len
 unsigned char APDU_Transceive(unsigned char send_len, unsigned char *send_buff, unsigned char *rece_len, unsigned char *rece_buff)
 {
 	unsigned char i, result, tpdu_rx_len;
+	unsigned char wtx_count = 0;
 	*rece_len = 0;
 
 #if APDU_Debug
@@ -33,8 +34,12 @@ unsigned char APDU_Transceive(unsigned char send_len, unsigned char *send_buff, 
 	{
 		while (1)
 		{
+			Feed_IDOG(); // APDU 循环中喂狗, 防止身份证WTX多次延时导致看门狗复位
+
 			if ((CPU_CARD_data.PCB & 0xF0) == 0xF0) // WTX
 			{
+				wtx_count++;
+				if (wtx_count > 10) return ERROR; // WTX 次数限制, 防止死循环
 				result = CPU_CARD_WTX(CPU_CARD_data.WTXM, &tpdu_rx_len, rece_buff);
 				if (result != USER_OK)
 					return ERROR;
@@ -89,6 +94,14 @@ unsigned char APDU_Transceive(unsigned char send_len, unsigned char *send_buff, 
 				}
 				else
 					return ERROR;
+			}
+
+			/* PCB 不匹配任何已知块类型, 防止死循环 */
+			if ((CPU_CARD_data.PCB & 0xF0) != 0x00 &&
+				(CPU_CARD_data.PCB & 0xF0) != 0x10 &&
+				(CPU_CARD_data.PCB & 0xF0) != 0xF0)
+			{
+				return ERROR;
 			}
 		}
 	}
