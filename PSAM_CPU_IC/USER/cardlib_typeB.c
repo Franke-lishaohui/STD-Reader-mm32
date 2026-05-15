@@ -344,69 +344,8 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
     Feed_IDOG();
 
     /*--------------------------------------------------------------
-     * 4. APDU: 读取身份证物理号 (直接发送, 无 PCB 封装)
-     * 卡片 ATTRIB 后未进入 14443-4 模式, 必须直接发 APDU
-     * 逐个尝试不同命令, 找到能返回数据的
+     * 4. READ SERIAL: 00 B0 00 00 08 (读取8字节芯片序列号)
      *--------------------------------------------------------------*/
-
-    /* 4a. GET DATA: FF CA 00 00 00 (PC/SC 获取卡片 UID) */
-    {
-        unsigned char cmd[] = {0xFF, 0xCA, 0x00, 0x00, 0x00};
-        Feed_IDOG();
-        status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
-        Feed_IDOG();
-    }
-    Send(0xD1);
-    Send(status);
-    Send(resp_len);
-    if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
-
-    /* 如果 GET DATA 成功, 提取数据 */
-    if (status == USER_OK && resp_len >= 2 &&
-        resp[resp_len-2] == 0x90 && resp[resp_len-1] == 0x00)
-    {
-        goto apdu_success;
-    }
-
-    /* 4b. SELECT MF: 00 A4 00 00 00 */
-    {
-        unsigned char cmd[] = {0x00, 0xA4, 0x00, 0x00, 0x00};
-        Feed_IDOG();
-        status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
-        Feed_IDOG();
-    }
-    Send(0xD2);
-    Send(status);
-    Send(resp_len);
-    if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
-
-    /* 4c. SELECT AID: A000000386980702 (原始代码 AID) */
-    {
-        unsigned char cmd[] = {0x00, 0xA4, 0x04, 0x00, 0x09,
-            0xA0, 0x00, 0x00, 0x00, 0x03, 0x86, 0x98, 0x07, 0x02};
-        Feed_IDOG();
-        status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
-        Feed_IDOG();
-    }
-    Send(0xD3);
-    Send(status);
-    Send(resp_len);
-    if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
-
-    /* 4d. SELECT AID: D156000001 (ISO 14443 标准身份证) */
-    {
-        unsigned char cmd[] = {0x00, 0xA4, 0x04, 0x00, 0x05,
-            0xD1, 0x56, 0x00, 0x00, 0x01};
-        Feed_IDOG();
-        status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
-        Feed_IDOG();
-    }
-    Send(0xD5);
-    Send(status);
-    Send(resp_len);
-    if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
-
-    /* 4e. READ SERIAL: 00 B0 00 00 08 (读取8字节芯片序列号) */
     {
         unsigned char cmd[] = {0x00, 0xB0, 0x00, 0x00, 0x08};
         Feed_IDOG();
@@ -418,22 +357,7 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
     Send(resp_len);
     if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
 
-    /* 4f. GET CHALLENGE: 00 84 00 00 08 (获取随机数, 测试通信) */
-    {
-        unsigned char cmd[] = {0x00, 0x84, 0x00, 0x00, 0x08};
-        Feed_IDOG();
-        status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
-        Feed_IDOG();
-    }
-    Send(0xD7);
-    Send(status);
-    Send(resp_len);
-    if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
-
 apdu_success:
-    /* 诊断: 打印最后一次 APDU 响应 */
-    for (i = 0; i < resp_len && i < 16; i++)
-        Send(resp[i]);
 
     if (status == USER_OK && resp_len > 2 &&
         resp[resp_len-2] == 0x90 && resp[resp_len-1] == 0x00)
