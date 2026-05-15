@@ -332,7 +332,7 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
         Send(atqb[i]);
 
     /* 2. WUPB 完成后给卡片留足切换时间 */
-    DELAY_Ms(50);
+    DELAY_Ms(100);
 
     /* 3. 发送 ATTRIB 选卡 */
     status = TypeB_Attrib(atqb, pPupi);
