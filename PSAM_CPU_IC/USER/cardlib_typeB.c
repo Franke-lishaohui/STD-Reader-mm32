@@ -187,6 +187,13 @@ unsigned char TypeB_Attrib(unsigned char *pAtqb, unsigned char *pPupi)
     /* 发送 9 字节 ATTRIB */
     status = Pcd_Comm(Transceive, buf, 9, rsp, &outLen);
 
+    /* 诊断: 打印 ATTRIB 响应 */
+    Send(0xEE);
+    Send(status);
+    Send((unsigned char)(outLen / 8));
+    for (i = 0; i < 8 && i < (outLen / 8); i++)
+        Send(rsp[i]);
+
     return status;
 }
 
@@ -312,6 +319,13 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
 
     /* 3. 发送 ATTRIB 选卡 */
     status = TypeB_Attrib(atqb, pPupi);
+    Send(0xCC);
+    Send(status);
+    Send(0xDD);
+    Send(atqb[0]);
+    Send(atqb[1]);
+    Send(atqb[2]);
+    Send(atqb[3]);
     if (status != USER_OK)
     {
         FM175XX_ConfigTypeA();
@@ -335,6 +349,10 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
         status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
         Feed_IDOG();
     }
+    Send(0xD1);
+    Send(status);
+    Send(resp_len);
+    if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
 
     /* 如果 GET DATA 成功, 提取数据 */
     if (status == USER_OK && resp_len >= 2 &&
@@ -350,6 +368,10 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
         status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
         Feed_IDOG();
     }
+    Send(0xD2);
+    Send(status);
+    Send(resp_len);
+    if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
 
     /* 4c. SELECT AID: A000000386980702 (原始代码 AID) */
     {
@@ -359,6 +381,10 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
         status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
         Feed_IDOG();
     }
+    Send(0xD3);
+    Send(status);
+    Send(resp_len);
+    if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
 
     /* 4d. SELECT AID: D156000001 (ISO 14443 标准身份证) */
     {
@@ -368,6 +394,10 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
         status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
         Feed_IDOG();
     }
+    Send(0xD5);
+    Send(status);
+    Send(resp_len);
+    if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
 
     /* 4e. READ BINARY: 00 B0 97 00 1D */
     {
@@ -376,6 +406,10 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
         status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
         Feed_IDOG();
     }
+    Send(0xD6);
+    Send(status);
+    Send(resp_len);
+    if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
 
     /* 4f. GET CHALLENGE: 00 84 00 00 08 (获取随机数, 测试通信) */
     {
@@ -384,8 +418,16 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
         status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
         Feed_IDOG();
     }
+    Send(0xD7);
+    Send(status);
+    Send(resp_len);
+    if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
 
 apdu_success:
+    /* 诊断: 打印最后一次 APDU 响应 */
+    for (i = 0; i < resp_len && i < 16; i++)
+        Send(resp[i]);
+
     if (status == USER_OK && resp_len > 2 &&
         resp[resp_len-2] == 0x90 && resp[resp_len-1] == 0x00)
     {
