@@ -177,9 +177,19 @@ unsigned char TypeB_Attrib(unsigned char *pAtqb, unsigned char *pPupi)
     buf[7] = 0x01;                // Param3: 14443-4
     buf[8] = 0x00;                // CID = 0
 
+    /* 诊断: 打印 ATTRIB 命令内容 */
+    Send(0xBB);
+    for (i = 0; i < 9; i++)
+        Send(buf[i]);
+
     /* 发送前确保 FIFO 干净 */
     Clear_FIFO();
     Write_Reg(ComIrqReg, 0x7F);
+
+    /* 诊断: FIFO 状态 */
+    Send(0xBF);
+    Send(Read_Reg(FIFOLevelReg));
+    Send(Read_Reg(ErrorReg));
 
     /* 设置超时: 20ms */
     Pcd_SetTimer(20);
