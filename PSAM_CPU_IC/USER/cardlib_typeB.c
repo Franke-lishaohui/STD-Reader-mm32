@@ -97,25 +97,24 @@ unsigned char TypeB_Request(unsigned char wup, unsigned char *pAtqb, unsigned ch
          * 共12字节: 0x50(1) + ATQB有效数据(11) = 12
          *--------------------------------------------------------------*/
 
-        /* 检查是否有足够数据 (至少 12 字节: 标识 + ATQB) */
-        if (*pAtqbLen >= 12)
+        /* 检查是否有足够数据 (ATQB 12字节: 无 0x50 标识, 直接是 PUPI+应用数据+协议信息) */
+        if (*pAtqbLen >= 11)
         {
-            /* 跳过 fifo_buf[0] 的 0x50 ATQB标识, 从 fifo_buf[1] 拷贝 11 字节 */
+            /* FM175XX 返回的 ATQB 无 0x50 标识, 直接从 PUPI 开始 */
             for (i = 0; i < 11; i++)
             {
-                pAtqb[i] = fifo_buf[i + 1];   /* fifo_buf[1..11] → pAtqb[0..10] */
+                pAtqb[i] = fifo_buf[i];   /* fifo_buf[0..10] → pAtqb[0..10] */
             }
-            *pAtqbLen = 11;           /* ATQB 有效数据 11 字节 (PUPI 起始) */
+            *pAtqbLen = 11;           /* ATQB 有效数据 11 字节 */
         }
-        /* 兜底: 数据不足时跳过标识字节后拷贝可用数据 */
-        else if (*pAtqbLen >= 5)
+        /* 兜底: 数据不足时直接拷贝可用数据 */
+        else if (*pAtqbLen >= 4)
         {
-            /* 至少有 标识(1)+PUPI(4)=5 字节, 可以提取 PUPI */
-            for (i = 0; i < 11 && (i + 1) < *pAtqbLen; i++)
+            /* 至少有 PUPI(4) 字节 */
+            for (i = 0; i < *pAtqbLen; i++)
             {
-                pAtqb[i] = fifo_buf[i + 1];
+                pAtqb[i] = fifo_buf[i];
             }
-            *pAtqbLen = i;
         }
         else
         {
