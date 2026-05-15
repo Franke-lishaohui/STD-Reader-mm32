@@ -331,27 +331,17 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
     for (i = 0; i < atqb_len && i < 16; i++)
         Send(atqb[i]);
 
+    /* 提取 PUPI 到 pPupi */
+    for (i = 0; i < 4; i++)
+        pPupi[i] = atqb[i];
+
     /* 2. WUPB 完成后给卡片留足切换时间 */
     DELAY_Ms(100);
 
-    /* 3. 发送 ATTRIB 选卡 */
-    status = TypeB_Attrib(atqb, pPupi);
-    Send(0xCC);
-    Send(status);
-    Send(0xDD);
-    Send(atqb[0]);
-    Send(atqb[1]);
-    Send(atqb[2]);
-    Send(atqb[3]);
-    if (status != USER_OK)
-    {
-        FM175XX_ConfigTypeA();
-        return USER_ERROR;
-    }
-
-    /* ATTRIB 后等待卡片就绪 */
-    DELAY_Ms(10);
-    Feed_IDOG();
+    /*--------------------------------------------------------------
+     * 跳过 ATTRIB，直接发送 APDU
+     * 有些 TypeB 卡片不需要 ATTRIB 就可以直接通信
+     *--------------------------------------------------------------*/
 
     /*--------------------------------------------------------------
      * 4. READ SERIAL: 00 B0 00 00 08 (读取8字节芯片序列号)
