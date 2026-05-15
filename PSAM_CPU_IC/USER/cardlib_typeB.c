@@ -338,10 +338,24 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
     /* 2. WUPB 完成后给卡片留足切换时间 */
     DELAY_Ms(100);
 
-    /*--------------------------------------------------------------
-     * 跳过 ATTRIB，直接发送 APDU
-     * 有些 TypeB 卡片不需要 ATTRIB 就可以直接通信
-     *--------------------------------------------------------------*/
+    /* 3. 发送 ATTRIB 选卡 */
+    status = TypeB_Attrib(atqb, pPupi);
+    Send(0xCC);
+    Send(status);
+    Send(0xDD);
+    Send(pPupi[0]);
+    Send(pPupi[1]);
+    Send(pPupi[2]);
+    Send(pPupi[3]);
+    if (status != USER_OK)
+    {
+        FM175XX_ConfigTypeA();
+        return USER_ERROR;
+    }
+
+    /* ATTRIB 后等待卡片就绪 */
+    DELAY_Ms(10);
+    Feed_IDOG();
 
     /*--------------------------------------------------------------
      * 4. READ SERIAL: 00 B0 00 00 08 (读取8字节芯片序列号)
@@ -369,6 +383,19 @@ apdu_success:
 
         for (i = 0; i < 4 && i < TypeB_CardData_Len; i++)
             pPupi[i] = TypeB_CardData[i];
+    }
+    else
+    {
+        /* APDU 失败时，使用 PUPI + Application Data 作为卡号 (共8字节) */
+        TypeB_CardData_Len = 8;
+        TypeB_CardData[0] = atqb[0];  /* PUPI[0] */
+        TypeB_CardData[1] = atqb[1];  /* PUPI[1] */
+        TypeB_CardData[2] = atqb[2];  /* PUPI[2] */
+        TypeB_CardData[3] = atqb[3];  /* PUPI[3] */
+        TypeB_CardData[4] = atqb[4];  /* AppData[0] */
+        TypeB_CardData[5] = atqb[5];  /* AppData[1] */
+        TypeB_CardData[6] = atqb[6];  /* AppData[2] */
+        TypeB_CardData[7] = atqb[7];  /* AppData[3] */
     }
 
     /* 5. 令卡片进入休眠 */
