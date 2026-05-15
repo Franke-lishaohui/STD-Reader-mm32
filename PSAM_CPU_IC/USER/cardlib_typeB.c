@@ -149,6 +149,7 @@ unsigned char TypeB_Attrib(unsigned char *pAtqb, unsigned char *pPupi)
     unsigned char rsp[16];
     unsigned int  outLen;
 
+    unsigned int i;
     /* 确保 TypeB 射频配置仍然有效 */
     FM175XX_ConfigTypeB();
 
@@ -399,9 +400,9 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
     Send(resp_len);
     if (resp_len > 0) { for (i = 0; i < resp_len && i < 16; i++) Send(resp[i]); }
 
-    /* 4e. READ BINARY: 00 B0 97 00 1D */
+    /* 4e. READ SERIAL: 00 B0 00 00 08 (读取8字节芯片序列号) */
     {
-        unsigned char cmd[] = {0x00, 0xB0, 0x97, 0x00, 0x1D};
+        unsigned char cmd[] = {0x00, 0xB0, 0x00, 0x00, 0x08};
         Feed_IDOG();
         status = TypeB_APDU(cmd, sizeof(cmd), resp, &resp_len);
         Feed_IDOG();
