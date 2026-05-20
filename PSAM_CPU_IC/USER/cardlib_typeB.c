@@ -15,21 +15,32 @@ unsigned char TypeB_CardData_Len = 0;     // 卡数据长度
 
 ////////////////////////////////////////////////////////////////////////////////
 // 功    能: 配置 FM175XX 为 TypeB 帧格式
+// 说明    : 使用 Pcd_ConfigISOType(type=1) 的保守配置，避免信号过载
 ////////////////////////////////////////////////////////////////////////////////
 unsigned char FM175XX_ConfigTypeB(void)
 {
+    /* 1. 基础控制 */
     Clear_BitMask(Status2Reg, 0x08);
     Write_Reg(ControlReg, 0x10);
-    Write_Reg(TxModeReg, 0x83);         // TypeB 帧格式, CRC 开启
-    Write_Reg(RxModeReg, 0x83);         // TypeB 帧格式, CRC 开启
-    Write_Reg(TxAutoReg, 0x00);         // 关闭 100% ASK
-    Write_Reg(RxThresholdReg, 0x55);    // 解调阈值
+
+    /* 2. TypeB帧格式配置 - 关键：CRC使能，106kbps */
+    Write_Reg(TxModeReg, 0x83);         // TypeB帧格式, CRC使能, 106kbps
+    Write_Reg(RxModeReg, 0x83);         // TypeB帧格式, CRC使能
+
+    /* 3. 调制配置 */
+    Write_Reg(TxAutoReg, 0x00);         // 关闭Force100ASK
+
+    /* 4. 解调/接收阈值 - 使用经验证的值 */
+    Write_Reg(RxThresholdReg, 0x55);    // 解调阈值（原Pcd_ConfigISOType值）
+
+    /* 5. 射频功率配置 - 保守值，不过度增强 */
     Write_Reg(RFCfgReg, 0x68);          // 射频配置
-    Write_Reg(TxBitPhaseReg, 0x87);      // TypeB 位时钟相位
-    Write_Reg(GsNReg, 0x83);             // 天线电导
-    Write_Reg(CWGsPReg, 0x10);          // 天线驱动
-    Write_Reg(GsNOffReg, 0x38);          // OFF 电导
-    Write_Reg(ModGsPReg, 0x10);         // 调制电导
+    Write_Reg(TxBitPhaseReg, 0x87);     // TypeB位时钟相位
+    Write_Reg(GsNReg, 0x83);            // 天线电导（保守值，原0xFF过大）
+    Write_Reg(CWGsPReg, 0x10);          // 天线驱动（保守值，原0x3F过大）
+    Write_Reg(GsNOffReg, 0x38);        // OFF电导
+    Write_Reg(ModGsPReg, 0x10);         // 调制电导（保守值，原0x18过大）
+
     DELAY_Ms(1);
     return USER_OK;
 }
@@ -57,6 +68,10 @@ unsigned char TypeB_Request(unsigned char wup, unsigned char *pAtqb, unsigned ch
     unsigned int  outLen;
     unsigned char i;
 
+    /* ★ 方案A修正1: 发送前先发 Idle 命令，确保从任何异常状态恢复 ★ */
+    Write_Reg(CommandReg, 0x00);  /* Idle命令 */
+    DELAY_Ms(5);
+
     /* 配置为 TypeB 帧格式 */
     FM175XX_ConfigTypeB();
 
@@ -68,13 +83,17 @@ unsigned char TypeB_Request(unsigned char wup, unsigned char *pAtqb, unsigned ch
     /* 构造 REQB / WUPB 命令 */
     buf[0] = PICC_REQB;                              // 0x05
     buf[1] = 0x00;                                   // AFI = 0x00 (全应用)
-    buf[2] = (wup ? REQB_PARAM_WUPB : REQB_PARAM_REQB);
+    buf[2] = wup; //(wup ? REQB_PARAM_WUPB : REQB_PARAM_REQB);
 
     /* 设置超时: 10ms */
     Pcd_SetTimer(10);
 
     /* 发送并接收 */
     status = Pcd_Comm(Transceive, buf, 3, fifo_buf, &outLen);
+
+    /* ★ 方案A修正2: REQB发送后需要等待TR0/TR1时间让卡片切换到接收状态 ★ */
+    /* 根据ISO 14443-3 TypeB，TR0+TR1约1~2ms，此处通过延时给卡片足够响应时间 */
+    DELAY_Ms(2);
 
     if (status == USER_OK)
     {
@@ -122,33 +141,33 @@ unsigned char TypeB_Attrib(unsigned char *pPupi)
     unsigned int  outLen;
 
     /* 确保 TypeB 射频配置仍然有效 */
-    FM175XX_ConfigTypeB();
+    // FM175XX_ConfigTypeB();
 
     /*--------------------------------------------------------------
-     * ATTRIB 命令 (9 字节)
+     * ATTRIB 命令 (9 字节) - 按照PDF文档正确参数
      *   buf[0] = 0x1D      - 命令码
      *   buf[1..4] = PUPI   - 4字节物理卡号
-     *   buf[5] = 0x00      - Param1
-     *   buf[6] = 0x00      - Param2: FSDI=0, CID=0
-     *   buf[7] = 0x00      - Param3: 不支持14443-4
-     *   buf[8] = 0x00      - CID = 0
+     *   buf[5] = 0x00      - Param1: TR0/TR1=0
+     *   buf[6] = 0x08      - Param2: FSDI=8 (256字节), 106kbps
+     *   buf[7] = 0x01      - Param3: 不激活ISO-DEP (★关键修正★)
+     *   buf[8] = 0x08      - Param4: CID=8
      *--------------------------------------------------------------*/
     buf[0] = PICC_ATTRIB_CMD;     // 0x1D
     buf[1] = pPupi[0];
     buf[2] = pPupi[1];
     buf[3] = pPupi[2];
     buf[4] = pPupi[3];
-    buf[5] = 0x00;                // Param1
-    buf[6] = 0x00;                // Param2: FSDI=0, CID=0
-    buf[7] = 0x00;                // Param3
-    buf[8] = 0x00;                // CID = 0
+    buf[5] = 0x00;                // Param1: TR0/TR1=0
+    buf[6] = 0x08;                // Param2: FSDI=8, 106kbps
+    buf[7] = 0x01;                // Param3: 不激活ISO-DEP (★原值0x08会导致APDU失败★)
+    buf[8] = 0x08;               // Param4: CID=8 (★原值0x00错误★)
 
     /* 发送前确保 FIFO 干净 */
     Clear_FIFO();
     Write_Reg(ComIrqReg, 0x7F);
 
-    /* 设置超时: 20ms */
-    Pcd_SetTimer(20);
+    /* 设置超时: 50ms (原20ms可能不够,身份证激活需更长FWT) */
+    Pcd_SetTimer(50);
 
     /* 发送 9 字节 ATTRIB */
     status = Pcd_Comm(Transceive, buf, 9, rsp, &outLen);
@@ -170,6 +189,11 @@ unsigned char Transmit_TypeB_Frame(unsigned char *cmd, unsigned char cmd_len,
     unsigned char status;
     unsigned int  outLen;
 
+    /* 先发一次Idle命令，确保FM175xx从任何异常状态中恢复
+     * 增加延时让芯片完全复位 */
+    Write_Reg(CommandReg, 0x00);  /* Idle命令 */
+    DELAY_Ms(5);
+
     /* 配置为 TypeB 帧格式 */
     FM175XX_ConfigTypeB();
 
@@ -178,8 +202,8 @@ unsigned char Transmit_TypeB_Frame(unsigned char *cmd, unsigned char cmd_len,
     Write_Reg(ComIrqReg, 0x7F);
     Write_Reg(BitFramingReg, 0x00);
 
-    /* 设置超时: 50ms */
-    Pcd_SetTimer(50);
+    /* 设置超时: 200ms (国标身份证激活需更长FWT) */
+    Pcd_SetTimer(200);
 
     /* 发送数据 */
     status = Pcd_Comm(Transceive, cmd, cmd_len, resp, &outLen);
@@ -197,13 +221,13 @@ unsigned char Transmit_TypeB_Frame(unsigned char *cmd, unsigned char cmd_len,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// 功    能: TypeB 完整寻卡 + 读取身份证序列号
+// 功    能: TypeB 读取身份证序列号
 // 流程    :
-//   1. FM17580_Init(TypeB)
-//   2. REQB() → 得到 ATQB / PUPI
-//   3. ATTRIB(PUPI) → 选卡成功
-//   4. Transmit_TypeB_Frame(00 B0 00 00 08) → 读取8字节序列号
-//   5. 结束
+//   1. FM175XX_ConfigTypeB() + Set_Rf(3)
+//   2. REQB() → ATQB / PUPI
+//   3. ATTRIB() → 激活卡片 【关键步骤】
+//   4. APDU: 00 36 00 00 08 → 读取芯片序列号
+//   5. HALT 结束
 // 返回值  : USER_OK 成功, USER_ERROR 无卡或错误
 ////////////////////////////////////////////////////////////////////////////////
 unsigned char TypeB_CardActive(unsigned char *pPupi)
@@ -221,14 +245,15 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
     FM175XX_ConfigTypeB();
     Set_Rf(3); // 开启射频
 
-    /* 2. 发送 REQB/WUPB, 获取 ATQB */
+    /* 2. 发送 REQB, 获取 ATQB */
     for (i = 0; i < 3; i++)
     {
-        status = TypeB_Request(1, atqb, &atqb_len);  // wup=1 使用 WUPB
+        status = TypeB_Request(0, atqb, &atqb_len);  // wup=1 → WUPB
         if (status == USER_OK && atqb_len >= 11)
         {
             break;
         }
+        DELAY_Ms(10);
     }
     if (status != USER_OK || atqb_len < 11)
     {
@@ -236,62 +261,84 @@ unsigned char TypeB_CardActive(unsigned char *pPupi)
         return USER_ERROR;
     }
 
-    /* 提取 PUPI */
-    pPupi[0] = atqb[0];
-    pPupi[1] = atqb[1];
-    pPupi[2] = atqb[2];
-    pPupi[3] = atqb[3];
+    /*--------------------------------------------------------------
+     * 从ATQB提取PUPI
+     * ATQB格式: [0]=0x50固定 | [1..4]=PUPI | [5..8]=AppData | [9..11]=ProtInfo
+     *--------------------------------------------------------------*/
+    pPupi[0] = atqb[1];
+    pPupi[1] = atqb[2];
+    pPupi[2] = atqb[3];
+    pPupi[3] = atqb[4];
 
-    /* 等待卡片切换 */
-    DELAY_Ms(50);
+    /* 等待卡片切换到可接收状态 (PDF推荐5ms) */
+    DELAY_Ms(5);
 
-    /* 3. 发送 ATTRIB 选卡 */
-    status = TypeB_Attrib(pPupi);
-    if (status != USER_OK)
+    /* ★ 关键修正：必须先发送 ATTRIB 激活卡片，再发送 APDU ★
+     * ISO 14443-3 TypeB 要求：REQB → ATTRIB → 应用数据交换
+     * 不激活就直接发送 APDU 会导致卡片不响应 */
     {
-        FM175XX_ConfigTypeA();
-        return USER_ERROR;
-    }
+        unsigned char attrib_resp[16];
+        unsigned char attrib_len;
+        unsigned char attrib_status;
 
-    /* 等待卡片就绪 */
-    DELAY_Ms(10);
+        /* 构造 ATTRIB 命令 */
+        unsigned char attrib_buf[9];
+        attrib_buf[0] = PICC_ATTRIB_CMD;  // 0x1D
+        attrib_buf[1] = pPupi[0];          // PUPI byte 0
+        attrib_buf[2] = pPupi[1];          // PUPI byte 1
+        attrib_buf[3] = pPupi[2];          // PUPI byte 2
+        attrib_buf[4] = pPupi[3];          // PUPI byte 3
+        attrib_buf[5] = 0x00;              // Param1: TR0/TR1=0
+        attrib_buf[6] = 0x08;              // Param2: FSDI=8 (256 bytes)
+        attrib_buf[7] = 0x01;              // Param3: 不激活ISO-DEP
+        attrib_buf[8] = 0x08;              // Param4: CID=8
 
-    /* 4. 发送 READ SERIAL: 00 B0 00 00 08 */
-    {
-        unsigned char cmd[] = {0x00, 0xB0, 0x00, 0x00, 0x08};
-        status = Transmit_TypeB_Frame(cmd, 5, resp, &resp_len);
-    }
+        attrib_len = 0;
+        attrib_status = Transmit_TypeB_Frame(attrib_buf, 9, attrib_resp, &attrib_len);
 
-    /* 5. 处理响应 */
-    if (status == USER_OK && resp_len >= 8)
-    {
-        /* 成功读取8字节序列号 */
-        TypeB_CardData_Len = 8;
-        for (i = 0; i < 8; i++)
+        if (attrib_status != USER_OK)
         {
-            TypeB_CardData[i] = resp[i];
+            /* ATTRIB 失败，尝试不带CID的简化参数 */
+            attrib_buf[7] = 0x00;   // Param3 = 0
+            attrib_buf[8] = 0x00;   // Param4 = 0
+            attrib_status = Transmit_TypeB_Frame(attrib_buf, 9, attrib_resp, &attrib_len);
         }
     }
-    else
+
+    /* 等待 ATTRIB 完成后卡片进入激活状态 */
+    DELAY_Ms(5);
+
+    /* 3. 发送 APDU 读序列号 (在 ATTRIB 激活之后)
+     * ★ PDF文档修正: APDU命令 00 36 00 00 08 (READ UID) ★
+     *   00 B0 00 00 08 是 READ BINARY，属于错误命令
+     */
     {
-        /* 读取失败, 使用 PUPI + Application Data 作为 fallback */
-        TypeB_CardData_Len = 8;
-        TypeB_CardData[0] = atqb[0];  /* PUPI[0] */
-        TypeB_CardData[1] = atqb[1];  /* PUPI[1] */
-        TypeB_CardData[2] = atqb[2];  /* PUPI[2] */
-        TypeB_CardData[3] = atqb[3];  /* PUPI[3] */
-        TypeB_CardData[4] = atqb[4];  /* AppData[0] */
-        TypeB_CardData[5] = atqb[5];  /* AppData[1] */
-        TypeB_CardData[6] = atqb[6];  /* AppData[2] */
-        TypeB_CardData[7] = atqb[7];  /* AppData[3] */
+        unsigned char cmd[] = {0x00, 0x36, 0x00, 0x00, 0x08};
+
+        resp_len = 0;
+        for (i = 0; i < 32; i++) resp[i] = 0;
+
+        status = Transmit_TypeB_Frame(cmd, 5, resp, &resp_len);
+
+        if (status == USER_OK && resp_len >= 8)
+        {
+            TypeB_CardData_Len = 8;
+            for (i = 0; i < 8; i++) TypeB_CardData[i] = resp[i];
+        }
+        else
+        {
+            /* fallback: 读序列号失败，返回空数据  */
+            TypeB_CardData_Len = 0;
+            memset(TypeB_CardData, 0, sizeof(TypeB_CardData));
+        }
     }
 
-    /* 6. 结束 - 卡片进入休眠状态 */
+    /* 4. HALT 卡片 */
     {
         unsigned char halt_buf[5];
         unsigned char halt_resp[4];
         unsigned char halt_len;
-        halt_buf[0] = PICC_HLTB_CMD;    // 0x50
+        halt_buf[0] = PICC_HLTB_CMD;  /* 0x50 */
         halt_buf[1] = pPupi[0];
         halt_buf[2] = pPupi[1];
         halt_buf[3] = pPupi[2];

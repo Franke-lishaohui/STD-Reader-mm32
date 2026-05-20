@@ -27,7 +27,7 @@ extern unsigned char TypeB_CardData_Len;     // 卡数据长度 (不含 SW1 SW2)
 extern unsigned char FM175XX_ConfigTypeB(void);      // 配置为 TypeB 帧格式
 extern unsigned char FM175XX_ConfigTypeA(void);     // 恢复 TypeA 帧格式
 extern unsigned char TypeB_Request(unsigned char wup, unsigned char *pAtqb, unsigned char *pAtqbLen);
-extern unsigned char TypeB_Attrib(unsigned char *pAtqb, unsigned char *pPupi);
+extern unsigned char TypeB_Attrib(unsigned char *pAtqb);
 extern unsigned char TypeB_Halt(unsigned char *pPupi);
 extern unsigned char TypeB_CardActive(unsigned char *pPupi);
 

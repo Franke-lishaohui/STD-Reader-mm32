@@ -50,6 +50,7 @@
 .\obj\user_flash.o: ..\USER\cardlib_fm175xx.h
 .\obj\user_flash.o: ..\USER\cardlib_mifare.h
 .\obj\user_flash.o: ..\USER\cardlib_typeA.h
+.\obj\user_flash.o: ..\USER\cardlib_typeB.h
 .\obj\user_flash.o: ..\USER\command.h
 .\obj\user_flash.o: ..\USER\cpu_app.h
 .\obj\user_flash.o: C:\Keil_v5\ARM\ARMCC\Bin\..\include\stdlib.h

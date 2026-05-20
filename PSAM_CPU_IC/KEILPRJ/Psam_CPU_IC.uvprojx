@@ -49,7 +49,7 @@
             <InvalidFlash>1</InvalidFlash>
           </TargetStatus>
           <OutputDirectory>.\OBJ\</OutputDirectory>
-          <OutputName>3G-Reader-MM32-2025092914-STD</OutputName>
+          <OutputName>3G-Reader-MM32-2026052016-CST</OutputName>
           <CreateExecutable>1</CreateExecutable>
           <CreateLib>0</CreateLib>
           <CreateHexFile>1</CreateHexFile>
@@ -467,6 +467,11 @@
               <FileName>cardlib_typeA.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\USER\cardlib_typeA.c</FilePath>
+            </File>
+            <File>
+              <FileName>cardlib_typeB.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\USER\cardlib_typeB.c</FilePath>
             </File>
             <File>
               <FileName>cpu_app.c</FileName>

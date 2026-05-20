@@ -50,6 +50,7 @@
 .\obj\cpu_app.o: ..\USER\cardlib_fm175xx.h
 .\obj\cpu_app.o: ..\USER\cardlib_mifare.h
 .\obj\cpu_app.o: ..\USER\cardlib_typeA.h
+.\obj\cpu_app.o: ..\USER\cardlib_typeB.h
 .\obj\cpu_app.o: ..\USER\command.h
 .\obj\cpu_app.o: ..\USER\cpu_app.h
 .\obj\cpu_app.o: C:\Keil_v5\ARM\ARMCC\Bin\..\include\stdlib.h

@@ -50,6 +50,7 @@
 .\obj\tim1_pwm_shift.o: ..\USER\cardlib_fm175xx.h
 .\obj\tim1_pwm_shift.o: ..\USER\cardlib_mifare.h
 .\obj\tim1_pwm_shift.o: ..\USER\cardlib_typeA.h
+.\obj\tim1_pwm_shift.o: ..\USER\cardlib_typeB.h
 .\obj\tim1_pwm_shift.o: ..\USER\command.h
 .\obj\tim1_pwm_shift.o: ..\USER\cpu_app.h
 .\obj\tim1_pwm_shift.o: C:\Keil_v5\ARM\ARMCC\Bin\..\include\stdlib.h

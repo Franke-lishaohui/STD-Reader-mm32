@@ -26,8 +26,10 @@
 #define RxSelReg 0x17
 #define RxThresholdReg 0x18
 #define DemodReg 0x19
+#define TxASKReg 0x1A
 #define MfTxReg 0x1C
 #define MfRxReg 0x1D
+#define TypeBReg 0x1E
 #define SerialSpeedReg 0x1F
 #define CRCMSBReg 0x21
 #define CRCLSBReg 0x22
